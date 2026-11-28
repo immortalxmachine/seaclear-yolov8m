@@ -1,0 +1,19 @@
+{
+  "title": "SeaClear Debris Detector",
+  "tagline": "Leakage-controlled two-stage YOLOv8m for underwater debris (ICECAA 2026 paper)",
+  "category": "AI/ML",
+  "highlights": [
+    "Rebuilt the ICECAA 2026 paper's pipeline end to end on 8,610 ROV frames (31,555 boxes, 5 sites): COCO→YOLO, 40→4 label consolidation and two-stage YOLOv8m transfer learning (MuSGD → AdamW).",
+    "Found and fixed a 500-image train/val leak (stale output folders) and showed it inflated mAP@0.50:0.95 by 0.023. Filename + MD5 checks now gate every train and eval run.",
+    "Audited the data with 64-bit pHash near-duplicates (50.8% of val frames within 8 bits of a train frame) and label purity (53% of 'plastic' is not plastic).",
+    "Reached 0.954 mAP@0.50 / 0.737 mAP@0.50:0.95 on a clean validation split. Served through a Flask app with an interactive box viewer, dashboards, ground-truth comparison and a JSON API."
+  ],
+  "metrics": [
+    { "label": "mAP@0.50", "value": "0.954" },
+    { "label": "mAP@0.50:0.95", "value": "0.737" },
+    { "label": "ROV frames", "value": "8,610" }
+  ],
+  "demo": null,
+  "featured": true,
+  "order": 0
+}
