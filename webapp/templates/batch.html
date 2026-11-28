@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import count_bars, stat with context %}
+{% block title %}Batch results{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('detect_page') }}">Detect</a> / Batch {{ batch.id }}</nav>
+<div class="section-head">
+  <h1>Results</h1>
+  <div class="actions"><a class="btn" href="{{ url_for('detect_page') }}">New detection</a></div>
+</div>
+
+<div class="stats">
+  {{ stat('Frames processed', rows|length) }}
+  {{ stat('Detections', n_det, '%.1f per frame' % (n_det / (rows|length or 1))) }}
+  {{ stat('Avg. time / frame', '%.0f ms' % avg_ms, 'end-to-end, incl. decode') }}
+  {{ stat('Settings', 'conf %.2f' % batch.conf, 'IoU %.2f · %s' % (batch.iou, batch.groups.replace(',', ', '))) }}
+</div>
+
+<div class="card">
+  <h2>Detections per group, whole batch</h2>
+  {{ count_bars(totals) }}
+</div>
+
+<div class="results">
+{% for r in rows %}
+  <article class="card result">
+    <div class="result-media">
+      <div class="ba" data-ba>
+        <img src="{{ url_for('media', kind='annotated', name=r.annot_file) }}" alt="Detections on {{ r.filename }}" class="ba-annot">
+        <img src="{{ url_for('media', kind='originals', name=r.orig_file) }}" alt="Original {{ r.filename }}" class="ba-orig" hidden>
+      </div>
+      <div class="seg" role="group" aria-label="View">
+        <button type="button" class="on" data-show="annot">Detections</button><button type="button" data-show="orig">Original</button>
+      </div>
+    </div>
+    <div class="result-side">
+      <h3 title="{{ r.filename }}">{{ r.filename }}</h3>
+      <p class="muted">{{ r.width }}×{{ r.height }} · {{ r.n_det }} detections · {{ '%.0f' % r.wall_ms }} ms</p>
+      {{ count_bars(r.counts) }}
+      <a class="btn block" href="{{ url_for('detail_page', uid=r.id) }}">Inspect detections →</a>
+    </div>
+  </article>
+{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script>SC.initBeforeAfter();</script>{% endblock %}

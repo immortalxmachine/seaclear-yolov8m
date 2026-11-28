@@ -1,0 +1,31 @@
+{% macro group_chip(g, n=None) -%}
+<span class="chip"><span class="sw" style="background:var(--g-{{ g }})"></span>{{ g }}{% if n is not none %} <b>{{ n }}</b>{% endif %}</span>
+{%- endmacro %}
+
+{% macro count_bars(counts, max_n=None) -%}
+{% set mx = max_n or ([counts.values()|max, 1]|max) %}
+<div class="countbars" role="table" aria-label="Detections per group">
+{% for g in GROUPS %}
+  <div class="cb-row" role="row">
+    <span class="cb-label" role="rowheader"><span class="sw" style="background:var(--g-{{ g }})"></span>{{ g }}</span>
+    <span class="cb-track"><span class="cb-fill" style="width:{{ (100 * counts[g] / mx)|round(1) }}%;background:var(--g-{{ g }})"></span></span>
+    <span class="cb-val" role="cell">{{ counts[g] }}</span>
+  </div>
+{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro stat(label, value, sub='') -%}
+<div class="stat"><div class="stat-label">{{ label }}</div><div class="stat-value">{{ value }}</div>{% if sub %}<div class="stat-sub">{{ sub }}</div>{% endif %}</div>
+{%- endmacro %}
+
+{% macro thumbcard(r) -%}
+<a class="thumbcard" href="{{ url_for('detail_page', uid=r.id) }}">
+  <img src="{{ url_for('media', kind='thumbs', name=r.thumb_file) }}" alt="Detections on {{ r.filename }}" loading="lazy">
+  <span class="tc-body">
+    <span class="tc-name" title="{{ r.filename }}">{{ r.filename }}</span>
+    <span class="tc-meta">{{ r.n_det }} detection{{ '' if r.n_det == 1 else 's' }} · {{ r.timestamp[11:16] }} {{ r.timestamp[:10] }}</span>
+    <span class="tc-dots">{% for g in GROUPS %}{% if r[g] %}<span class="mini"><span class="sw" style="background:var(--g-{{ g }})"></span>{{ r[g] }}</span>{% endif %}{% endfor %}</span>
+  </span>
+</a>
+{%- endmacro %}

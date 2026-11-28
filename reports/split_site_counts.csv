@@ -1,0 +1,6 @@
+site,train,val,paper_train,paper_val,diff_val
+Bistrina,2928,724,2917,735,-11
+Marseille,2765,676,2764,677,-1
+Lokrum,773,199,772,200,-1
+Jakljan,231,75,241,65,10
+Slano,191,48,194,45,3

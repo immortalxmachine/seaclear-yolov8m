@@ -1,0 +1,9 @@
+{
+  "train_seconds": 66922.44780826569,
+  "optimizer": "MuSGD",
+  "lr0": 0.01,
+  "momentum": 0.9,
+  "auto": true,
+  "epochs_run": 120,
+  "best_epoch": 117
+}

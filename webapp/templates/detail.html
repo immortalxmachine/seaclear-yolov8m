@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat with context %}
+{% block title %}{{ up.filename }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('history_page') }}">History</a> / <a href="{{ url_for('batch_page', bid=up.batch_id) }}">Batch {{ up.batch_id }}</a> / #{{ up.id }}</nav>
+<div class="section-head">
+  <h1 class="ellipsis" title="{{ up.filename }}">{{ up.filename }}</h1>
+  <div class="actions">
+    {% if nav.prev %}<a class="btn" href="{{ url_for('detail_page', uid=nav.prev) }}" title="Previous upload (←)" data-key="ArrowLeft">←</a>{% endif %}
+    {% if nav.next %}<a class="btn" href="{{ url_for('detail_page', uid=nav.next) }}" title="Next upload (→)" data-key="ArrowRight">→</a>{% endif %}
+    <details class="menu">
+      <summary class="btn">Download ▾</summary>
+      <div class="menu-pop">
+        <a href="{{ url_for('media', kind='annotated', name=up.annot_file) }}" download="annotated_{{ up.id }}.jpg">Annotated image (JPG)</a>
+        <a href="{{ url_for('media', kind='originals', name=up.orig_file) }}" download="original_{{ up.id }}.jpg">Original image (JPG)</a>
+        <a href="{{ url_for('detections_export', uid=up.id, fmt='csv') }}">Detections (CSV)</a>
+        <a href="{{ url_for('detections_export', uid=up.id, fmt='json') }}">Detections (JSON)</a>
+      </div>
+    </details>
+    <form method="post" action="{{ url_for('delete', uid=up.id) }}" onsubmit="return confirm('Delete this upload and its images? This cannot be undone.')">
+      <button class="btn danger" type="submit">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="stats">
+  {{ stat('Detections', up.n_det, 'at conf ≥ %.2f' % up.conf) }}
+  {{ stat('Mean confidence', ('%.2f' % ((dets|sum(attribute='conf')) / (dets|length))) if dets else '–') }}
+  {{ stat('Inference', '%.1f ms' % up.infer_ms, 'pre %.1f · post %.1f · total %.0f ms' % (up.pre_ms, up.post_ms, up.wall_ms)) }}
+  {{ stat('Frame', '%d×%d' % (up.width, up.height), up.source_type ~ ' · ' ~ up.timestamp.replace('T', ' ')) }}
+</div>
+
+<div class="viewer-grid">
+  <div class="card viewer-card">
+    <div class="viewer-tools">
+      <div class="field inline">
+        <label for="vconf">Show conf ≥ <output id="vconfOut">{{ '%.2f' % up.conf }}</output></label>
+        <input id="vconf" type="range" min="{{ up.conf }}" max="0.95" step="0.01" value="{{ up.conf }}">
+      </div>
+      <div class="checks" id="vgroups">
+        {% for g in GROUPS %}<label class="check"><input type="checkbox" value="{{ g }}" checked><span class="sw" style="background:var(--g-{{ g }})"></span>{{ g }} <span class="muted" data-gcount="{{ g }}"></span></label>{% endfor %}
+      </div>
+      <div class="seg" role="group" aria-label="Box style">
+        <button type="button" class="on" data-style="box">Boxes</button><button type="button" data-style="fill">Filled</button><button type="button" data-style="none">Hide</button>
+      </div>
+    </div>
+    <div class="viewer" id="viewer" data-w="{{ up.width }}" data-h="{{ up.height }}">
+      <img src="{{ url_for('media', kind='originals', name=up.orig_file) }}" alt="{{ up.filename }}">
+      <svg id="overlay" viewBox="0 0 {{ up.width }} {{ up.height }}" preserveAspectRatio="none" aria-label="Detection boxes"></svg>
+    </div>
+    <p class="hint">Hover a box for details, click one to highlight its table row. Press <kbd>F</kbd> for full screen.</p>
+  </div>
+
+  <aside class="side-col">
+    <div class="card">
+      <h2>Per group <span class="muted small" id="visibleCount"></span></h2>
+      <div id="groupBars"></div>
+    </div>
+    <div class="card">
+      <h2>Confidence distribution</h2>
+      <div id="confChart" class="chart" style="height:150px"></div>
+    </div>
+    <div class="card">
+      <h2>Notes</h2>
+      <form method="post" action="{{ url_for('save_note', uid=up.id) }}" class="note-form">
+        <textarea name="note" rows="3" maxlength="500" placeholder="e.g. Confirmed tyre near ROV leg, needs recovery">{{ up.note or '' }}</textarea>
+        <button class="btn" type="submit">Save note</button>
+      </form>
+    </div>
+  </aside>
+</div>
+
+<div class="card">
+  <div class="section-head"><h2>Detections</h2><input type="search" id="detFilter" placeholder="Filter by group…" class="search small" aria-label="Filter detections"></div>
+  {% if dets %}
+  <div class="tablewrap">
+  <table class="data sortable" id="detTable">
+    <thead><tr><th data-sort="num">#</th><th data-sort="text">Group</th><th data-sort="num">Confidence</th><th data-sort="num">x1</th><th data-sort="num">y1</th><th data-sort="num">Width (px)</th><th data-sort="num">Height (px)</th><th data-sort="num">Area (% frame)</th></tr></thead>
+    <tbody>
+    {% for d in dets %}
+      <tr data-i="{{ loop.index0 }}" data-group="{{ d.grp }}" data-conf="{{ d.conf }}">
+        <td>{{ loop.index }}</td>
+        <td><span class="sw" style="background:var(--g-{{ d.grp }})"></span>{{ d.grp }}</td>
+        <td><span class="confbar"><span style="width:{{ (d.conf*100)|round(1) }}%"></span></span>{{ '%.3f' % d.conf }}</td>
+        <td>{{ d.x1|round|int }}</td><td>{{ d.y1|round|int }}</td>
+        <td>{{ (d.x2-d.x1)|round|int }}</td><td>{{ (d.y2-d.y1)|round|int }}</td>
+        <td>{{ '%.2f' % (100*(d.x2-d.x1)*(d.y2-d.y1)/(up.width*up.height)) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">No detections at confidence ≥ {{ up.conf }}. Try a lower threshold on the <a href="{{ url_for('detect_page') }}">Detect</a> page.</p>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>SC.initViewer({{ dets|tojson_safe }}, {{ up.width }}, {{ up.height }});</script>
+{% endblock %}

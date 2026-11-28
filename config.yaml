@@ -1,0 +1,139 @@
+# Central configuration for the SeaClear two-stage YOLOv8m rebuild.
+seed: 42
+
+kaggle:
+  primary_slug: jocelyndumlao/seaclear-marine-debris-detection-and-segmentation
+  search_query: seaclear marine debris
+  fallback_doi: 10.4121/4f1dff25-e157-4399-a5d4-478055461689
+
+huggingface:
+  repo_id: immortalxmachine/seaclear-yolov8m   # trained checkpoints (stage1_best.pt, stage2_best.pt)
+
+paths:
+  raw: data/raw
+  staging: data/staging          # converted YOLO labels keyed by unique image id
+  yolo: data/yolo
+  yolo_contaminated: data/yolo_contaminated
+  runs: runs
+  reports: reports
+  figures: reports/figures
+
+expected:
+  images: 8610
+  annotations: 31555
+  categories: 40
+  width: 1920
+  height: 1080
+  sites: [Bistrina, Jakljan, Lokrum, Slano, Marseille]
+  train: 6888
+  val: 1722
+
+groups: [plastic, metal, foam, other]   # class ids 0..3
+
+# Ordered keyword table: lower-cased category name, first substring match wins,
+# unmatched -> other. Replicates the paper, including its audited flaws.
+keyword_table:
+  - [plastic, plastic]
+  - [bottle,  plastic]    # bottle_glass -> plastic (intended, audited flaw)
+  - [rope,    plastic]    # rope_fiber -> plastic
+  - [cup,     plastic]    # cup_ceramic -> plastic
+  - [wrapper, plastic]    # snack_wrapper_paper -> plastic
+  - [metal,   metal]
+  - [foam,    foam]
+  - [sponge,  foam]       # animal_sponge -> foam
+
+paper_table1:
+  plastic: {cats: 15, instances: 8458}
+  metal:   {cats: 4,  instances: 1604}
+  foam:    {cats: 1,  instances: 1110}
+  other:   {cats: 20, instances: 20383}
+
+# Optional material-pure mapping (future work; NOT used for main results).
+# Unmapped names -> other. SeaClear has no foam litter, so foam stays empty here.
+explicit_mapping:
+  bottle_plastic: plastic
+  net_plastic: plastic
+  bag_plastic: plastic
+  cup_plastic: plastic
+  snack_wrapper_plastic: plastic
+  pipe_plastic: plastic
+  container_plastic: plastic
+  sanitaries_plastic: plastic
+  tarp_plastic: plastic
+  lid_plastic: plastic
+  rope_plastic: plastic
+  can_metal: metal
+  wreckage_metal: metal
+  cable_metal: metal
+  container_middle_size_metal: metal
+
+train:
+  imgsz: 640
+  batch: 8
+  workers: 0          # paper: 2. 0 here: workers=2 hit WinError 1455 (commit memory) on this machine
+  cache: false        # 'disk' in Ultralytics 8.4 stores full-res arrays (~50 GB) and was slower
+  stage1:
+    epochs: 120
+    patience: 20
+    optimizer: auto
+    cos_lr: true
+    lrf: 0.01
+    weight_decay: 0.0005
+    warmup_epochs: 5
+    mosaic: 1.0
+    mixup: 0.05
+    close_mosaic: 15
+    hsv_h: 0.015
+    hsv_s: 0.7
+    hsv_v: 0.4
+    degrees: 5
+    shear: 2.0
+    fliplr: 0.5
+    flipud: 0.1
+  stage2:
+    epochs: 30
+    patience: 20
+    optimizer: auto
+    lr0: 0.0005          # configured, ignored under optimizer=auto
+    cos_lr: true
+    lrf: 0.01
+    weight_decay: 0.0005
+    warmup_epochs: 3
+    mosaic: 0.75
+    mixup: 0.15
+    close_mosaic: 10
+    hsv_h: 0.015
+    hsv_s: 0.5
+    hsv_v: 0.3
+    degrees: 5
+    shear: 1.0
+    fliplr: 0.5
+    flipud: 0.1
+    label_smoothing: 0.05   # requested by paper; ignored by Ultralytics
+
+eval:
+  workers: 0          # val dataloader workers (default 8 exhausts Windows commit memory here)
+  conf: 0.001
+  iou: 0.6
+
+infer:
+  conf: 0.25
+  iou: 0.45
+
+paper:
+  table3_contaminated: {P: 0.9386, R: 0.9033, mAP50: 0.9502, mAP50_95: 0.7336}
+  table4_stage1: {P: 0.8890, R: 0.8657, mAP50: 0.9221, mAP50_95: 0.6705}
+  table4_stage2: {P: 0.9301, R: 0.8839, mAP50: 0.9379, mAP50_95: 0.7067}
+  split_sites:
+    Bistrina:  [2917, 735]
+    Marseille: [2764, 677]
+    Lokrum:    [772, 200]
+    Jakljan:   [241, 65]
+    Slano:     [194, 45]
+  near_dup: {median: 8, le4: 42.5, le8: 50.4, le10: 56.7,
+             site_le10: {Marseille: 99.9, Lokrum: 53.0, Bistrina: 25.3, Jakljan: "<10", Slano: "<10"}}
+  latency_ms: {pre: 0.24, infer: 14.90, nms: 1.13, total: 16.27, fps: 61.5}
+  params: 25842076
+  gflops: 78.7
+  f1_peak: {f1: 0.91, conf: 0.50}
+  fp_share: {other: 0.68, plastic: 0.24}

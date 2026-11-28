@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat, thumbcard with context %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Dashboard</h1>
+  <div class="actions"><a class="btn" href="{{ url_for('history_csv') }}">Export CSV</a></div>
+</div>
+{% set t = s.total %}
+{% if t.n == 0 %}
+<div class="card empty-state">
+  <h2>No detections yet</h2>
+  <p>Run your first detection, or try a validation sample to see the model against ground truth.</p>
+  <a class="btn primary" href="{{ url_for('detect_page') }}">Upload images</a> <a class="btn" href="{{ url_for('samples_page') }}">Try a sample</a>
+</div>
+{% else %}
+<div class="stats">
+  {{ stat('Frames analysed', t.n, '%d batch%s' % (t.batches, '' if t.batches == 1 else 'es')) }}
+  {{ stat('Objects detected', t.det, '%.1f per frame' % (t.det / t.n)) }}
+  {{ stat('Avg. model time', '%.1f ms' % t.infer, 'GPU forward pass') }}
+  {{ stat('Avg. end-to-end', '%.0f ms' % t.ms, '≈ %.0f frames / s' % (1000 / t.ms if t.ms else 0)) }}
+</div>
+
+<div class="dash-grid">
+  <div class="card">
+    <h2>Detections by group</h2>
+    <p class="muted small">Total objects found across all uploads.</p>
+    <div id="groupChart" class="chart" style="height:220px"></div>
+  </div>
+  <div class="card">
+    <h2>Share of detections</h2>
+    <p class="muted small">Proportion of all detected objects.</p>
+    <div id="shareChart"></div>
+  </div>
+  <div class="card span2">
+    <h2>Activity over time</h2>
+    <p class="muted small">Objects detected per day.</p>
+    <div id="dayChart" class="chart" style="height:200px"></div>
+  </div>
+  <div class="card">
+    <h2>Confidence distribution</h2>
+    <p class="muted small">How sure the model is, stacked by group (0.05 bins).</p>
+    <div id="confChart" class="chart" style="height:220px"></div>
+  </div>
+  <div class="card">
+    <h2>Object size</h2>
+    <p class="muted small">Box area as a share of a 1920×1080 frame.</p>
+    <div id="sizeChart" class="chart" style="height:220px"></div>
+  </div>
+</div>
+
+<details class="card tableview">
+  <summary>Show data as tables</summary>
+  <table class="data"><caption>Detections by group</caption><thead><tr><th>Group</th><th>Objects</th></tr></thead>
+  <tbody>{% for g in GROUPS %}<tr><td>{{ g }}</td><td>{{ s.group_totals[g] }}</td></tr>{% endfor %}</tbody></table>
+  <table class="data"><caption>Per day</caption><thead><tr><th>Day</th><th>Frames</th><th>Objects</th></tr></thead>
+  <tbody>{% for d in s.per_day %}<tr><td>{{ d.day }}</td><td>{{ d.images }}</td><td>{{ d.det }}</td></tr>{% endfor %}</tbody></table>
+</details>
+
+<section>
+  <div class="section-head"><h2>Recent uploads</h2><a href="{{ url_for('history_page') }}">View all →</a></div>
+  <div class="thumbgrid">{% for r in s.recent %}{{ thumbcard(r) }}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if s.total.n %}<script>SC.initDashboard({{ s|tojson_safe }});</script>{% endif %}
+{% endblock %}

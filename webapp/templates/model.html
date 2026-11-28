@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat with context %}
+{% block title %}Model card{% endblock %}
+{% block content %}
+{% set ev = m.eval %}
+<div class="section-head">
+  <div>
+    <h1>Model card</h1>
+    <p class="lede">Two-stage YOLOv8m transfer learning on the SeaClear Marine Debris Dataset, rebuilt leak-free from the ICECAA paper. Every number is a <b>validation estimate</b>: the 1,722 val images also chose the checkpoint, and there is no held-out test set.</p>
+  </div>
+</div>
+
+<nav class="toc card" aria-label="On this page">
+  <a href="#perf">Performance</a><a href="#groups">Per group</a><a href="#training">Training</a><a href="#leakage">Leakage</a><a href="#data">Data &amp; labels</a><a href="#speed">Speed</a><a href="#caveats">Caveats</a><a href="#figures">Figures</a>
+</nav>
+
+<section id="perf">
+  <h2>Headline performance (served model: Stage 2)</h2>
+  {% if ev %}
+  <div class="stats">
+    {{ stat('mAP@0.50', '%.3f' % ev.stage2.mAP50, 'paper 0.938') }}
+    {{ stat('mAP@0.50:0.95', '%.3f' % ev.stage2.mAP50_95, 'paper 0.707') }}
+    {{ stat('Precision', '%.3f' % ev.stage2.P, 'paper 0.930') }}
+    {{ stat('Recall', '%.3f' % ev.stage2.R, 'paper 0.884') }}
+  </div>
+  <div class="card">
+    <h3>Stage 1 vs Stage 2</h3>
+    <div id="stageChart" class="chart" style="height:230px"></div>
+    <div class="tablewrap"><table class="data">
+      <thead><tr><th>Metric</th><th class="num">Stage 1</th><th class="num">Stage 2</th><th class="num">Gain</th><th class="num">Paper S1</th><th class="num">Paper S2</th><th class="num">Paper gain</th></tr></thead>
+      <tbody>{% for r in m.table4 %}<tr><td>{{ r.metric }}</td><td class="num">{{ '%.4f' % r.stage1|float }}</td><td class="num">{{ '%.4f' % r.stage2|float }}</td><td class="num {{ 'neg' if r.gain|float < 0 else 'pos' }}">{{ '%+.4f' % r.gain|float }}</td><td class="num">{{ r['paper stage1'] }}</td><td class="num">{{ r['paper stage2'] }}</td><td class="num">{{ '%+.4f' % r['paper gain']|float }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="callout">In this leak-free rebuild, Stage 1 trained to convergence (best epoch 117 of 120). Stage 2 then <b>lowered</b> every metric slightly, so the paper's +0.036 two-stage gain does not reproduce. The paper's Stage 1 stopped at epoch 46. The app serves Stage 2 to stay faithful to the paper.</p>
+  </div>
+  {% endif %}
+</section>
+
+<section id="groups">
+  <h2>Per-group performance (Stage 2)</h2>
+  <div class="card">
+    <div id="groupMetricChart" class="chart" style="height:240px"></div>
+    <div class="tablewrap"><table class="data">
+      <thead><tr><th>Group</th><th class="num">P</th><th class="num">R</th><th class="num">AP@0.50</th><th class="num">AP@0.50:0.95</th><th class="num">F1</th><th>What it actually contains</th></tr></thead>
+      <tbody>{% for r in m.table5 %}<tr><td>{% if r.group in HEX %}<span class="sw" style="background:var(--g-{{ r.group }})"></span>{% endif %}{{ r.group }}</td>{% for k in ['P','R','AP50','AP50_95','F1'] %}<td class="num">{{ '%.3f' % r[k]|float }}</td>{% endfor %}<td class="small">{{ GROUP_NOTE.get(r.group, '') }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if ev %}<p class="hint">F1 peaks at {{ '%.2f' % ev.f1_peak }} at confidence {{ '%.2f' % ev.f1_peak_conf }}. False positives fall mostly in <b>other</b> ({{ '%.0f' % (100*ev.fp_share.other) }}%) and <b>plastic</b> ({{ '%.0f' % (100*ev.fp_share.plastic) }}%). Inter-group confusion is under 1%.</p>{% endif %}
+  </div>
+</section>
+
+<section id="training">
+  <h2>Training</h2>
+  <div class="two">
+    <div class="card">
+      <h3>Stage 1: broad adaptation</h3>
+      <dl class="kv">
+        <dt>Init</dt><dd>COCO-pretrained yolov8m.pt</dd>
+        <dt>Optimizer</dt><dd>{{ m.meta.stage1.optimizer }} · lr0 {{ m.meta.stage1.lr0 }} · momentum {{ m.meta.stage1.momentum }} (auto)</dd>
+        <dt>Epochs</dt><dd>{{ m.meta.stage1.epochs_run }} / 120, best {{ m.meta.stage1.best_epoch }}</dd>
+        <dt>Augmentation</dt><dd>mosaic 1.0 · mixup 0.05 · HSV .015/.7/.4 · shear 2°</dd>
+        <dt>Time</dt><dd>{{ '%.1f' % (m.meta.stage1.train_seconds / 3600) }} h</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3>Stage 2: refinement</h3>
+      <dl class="kv">
+        <dt>Init</dt><dd>Stage-1 best.pt</dd>
+        <dt>Optimizer</dt><dd>{{ m.meta.stage2.optimizer }} · lr0 {{ m.meta.stage2.lr0 }} (auto; configured 5e-4 ignored)</dd>
+        <dt>Epochs</dt><dd>{{ m.meta.stage2.epochs_run }} / 30, best {{ m.meta.stage2.best_epoch }}</dd>
+        <dt>Augmentation</dt><dd>mosaic 0.75 · mixup 0.15 · HSV .015/.5/.3 · shear 1° · label smoothing ignored</dd>
+        <dt>Time</dt><dd>{{ '%.1f' % (m.meta.stage2.train_seconds / 3600) }} h</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="leakage">
+  <h2>Leakage audit</h2>
+  <div class="card">
+    <p>The original prep script never cleared its output folders, so 500 images ended up in both train and val. This rebuild wipes the folders every run, checks filename and MD5 overlap before every train/eval step, and gets <b>0 overlap</b>. Re-adding 500 train images to val shows how much the bug inflated the scores:</p>
+    <div id="leakChart" class="chart" style="height:220px"></div>
+    <div class="tablewrap"><table class="data">
+      <thead><tr><th>Metric</th><th class="num">Contaminated (2,222)</th><th class="num">Clean (1,722)</th><th class="num">Δ ours</th><th class="num">Δ paper</th></tr></thead>
+      <tbody>{% for r in m.table3 %}<tr><td>{{ r.metric }}</td><td class="num">{{ '%.4f' % r['contaminated (2,222)']|float }}</td><td class="num">{{ '%.4f' % r['clean (1,722)']|float }}</td><td class="num neg">{{ '%+.4f' % r.delta|float }}</td><td class="num">{{ '%+.4f' % r['paper delta']|float }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <h3>Near-duplicate frames (64-bit pHash, val → nearest train frame)</h3>
+    <div id="nearDupChart" class="chart" style="height:200px"></div>
+    <p class="hint">Share of val frames with a training frame within 10 bits, by site. Marseille is effectively all near-duplicates, so frame-level results are within-sequence estimates.</p>
+  </div>
+</section>
+
+<section id="data">
+  <h2>Data &amp; label space</h2>
+  <div class="two">
+    <div class="card">
+      <h3>Consolidated groups (paper Table 1)</h3>
+      <div class="tablewrap"><table class="data">
+        <thead><tr><th>Group</th><th class="num">Source cats</th><th class="num">Instances</th><th class="num">Share</th><th class="num">Mismatched</th></tr></thead>
+        <tbody>{% for r in m.table1 %}<tr><td><span class="sw" style="background:var(--g-{{ r.group }})"></span>{{ r.group }}</td><td class="num">{{ r.source_cats }}</td><td class="num">{{ '{:,}'.format(r.instances|int) }}</td><td class="num">{{ r['share_%'] }}%</td><td class="num">{{ r['mismatched_%'] }}%</td></tr>{% endfor %}</tbody>
+      </table></div>
+      <p class="hint">Keyword rule: lower-case name, first substring match wins (plastic, bottle, rope, cup, wrapper → plastic; metal → metal; foam, sponge → foam; else → other).</p>
+    </div>
+    <div class="card">
+      <h3>Split by site (seed 42, frame-level 80/20)</h3>
+      <div id="splitChart" class="chart" style="height:220px"></div>
+      <div class="tablewrap"><table class="data">
+        <thead><tr><th>Site</th><th class="num">Train</th><th class="num">Val</th><th class="num">Paper val</th></tr></thead>
+        <tbody>{% for r in m.split %}<tr><td>{{ r.site }}</td><td class="num">{{ r.train }}</td><td class="num">{{ r.val }}</td><td class="num">{{ r.paper_val }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section id="speed">
+  <h2>Speed &amp; size</h2>
+  <div class="card">
+    <div class="tablewrap"><table class="data">
+      <thead><tr>{% for k in (m.latency[0].keys() if m.latency else []) %}<th class="{{ '' if loop.first else 'num' }}">{{ k }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in m.latency %}<tr>{% for k, v in r.items() %}<td class="{{ '' if loop.first else 'num' }}">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="hint">Batch 1, letterbox 640, conf 0.25, NMS IoU 0.45 on {{ DEVICE_NAME }}. The paper used an RTX 3050 Laptop. Here per-call overhead dominates, so FP16 barely helps.</p>
+  </div>
+</section>
+
+<section id="caveats">
+  <h2>Caveats</h2>
+  <div class="card caveats">
+    <ul>
+      <li><b>Group names aren't materials.</b> <i>plastic</i> is 53% glass bottles, fibre rope, ceramic cups and paper. <i>foam</i> is a living sponge. 25% of <i>other</i> is litter.</li>
+      <li><b>Within-sequence estimates.</b> About half of val frames have a near-identical train frame. Performance at a new site is untested (leave-one-site-out is planned).</li>
+      <li><b>No held-out test set.</b> Val also selected the checkpoint.</li>
+      <li><b>Single run, single seed (42).</b> Augmentations weren't ablated, and no baseline was trained under matched conditions.</li>
+      <li><b>Not field-validated.</b> Use as a screening aid with human review.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="figures">
+  <h2>Figures</h2>
+  <div class="figgrid">
+    {% for f in m.figures %}
+    <a class="card fig" href="{{ url_for('figures', name=f) }}" target="_blank" rel="noopener">
+      <img src="{{ url_for('figures', name=f) }}" alt="{{ f }}" loading="lazy"><span>{{ f.replace('_', ' ').replace('.png', '') }}</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script>SC.initModel({{ m|tojson_safe }});</script>{% endblock %}

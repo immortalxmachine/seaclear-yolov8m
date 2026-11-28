@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}History{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>History <span class="muted small">{{ n }} upload{{ '' if n == 1 else 's' }}</span></h1>
+  <div class="actions">
+    <a class="btn" href="{{ url_for('history_csv', q=q, group=group, source=source) }}">Export CSV</a>
+    {% if n %}<form method="post" action="{{ url_for('clear_history') }}" onsubmit="return confirm('Delete ALL uploads and their stored images? This cannot be undone.')"><button class="btn danger" type="submit">Clear all</button></form>{% endif %}
+  </div>
+</div>
+
+<form class="filters card" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search file name…" class="search" aria-label="Search file name">
+  <select name="group" aria-label="Contains group">
+    <option value="">Any group</option>
+    {% for g in GROUPS %}<option value="{{ g }}" {{ 'selected' if group==g }}>Contains {{ g }}</option>{% endfor %}
+  </select>
+  <select name="source" aria-label="Source">
+    <option value="">Images &amp; video</option>
+    <option value="image" {{ 'selected' if source=='image' }}>Images only</option>
+    <option value="video" {{ 'selected' if source=='video' }}>Video frames only</option>
+  </select>
+  <button class="btn" type="submit">Apply</button>
+  {% if q or group or source %}<a class="link" href="{{ url_for('history_page') }}">Reset</a>{% endif %}
+</form>
+
+{% if rows %}
+<div class="card">
+<div class="tablewrap">
+<table class="data history">
+  <thead><tr><th></th><th>File</th><th>When</th>{% for g in GROUPS %}<th class="num"><span class="sw" style="background:var(--g-{{ g }})"></span>{{ g }}</th>{% endfor %}<th class="num">Total</th><th class="num">ms</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td><a href="{{ url_for('detail_page', uid=r.id) }}"><img class="rowthumb" src="{{ url_for('media', kind='thumbs', name=r.thumb_file) }}" alt="" loading="lazy"></a></td>
+      <td class="fname"><a href="{{ url_for('detail_page', uid=r.id) }}" title="{{ r.filename }}">{{ r.filename }}</a>{% if r.note %}<span class="notebadge" title="{{ r.note }}">note</span>{% endif %}<div class="muted small">{{ r.source_type }} · {{ r.width }}×{{ r.height }} · conf {{ r.conf }}</div></td>
+      <td class="nowrap">{{ r.timestamp.replace('T', ' ') }}</td>
+      {% for g in GROUPS %}<td class="num {{ 'zero' if not r[g] }}">{{ r[g] }}</td>{% endfor %}
+      <td class="num"><b>{{ r.n_det }}</b></td>
+      <td class="num">{{ '%.0f' % r.wall_ms }}</td>
+      <td><form method="post" action="{{ url_for('delete', uid=r.id) }}" onsubmit="return confirm('Delete this upload?')"><input type="hidden" name="next" value="{{ request.full_path }}"><button class="iconbtn" title="Delete" aria-label="Delete {{ r.filename }}">✕</button></form></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% if pages > 1 %}
+<nav class="pager" aria-label="Pages">
+  {% if pg > 1 %}<a class="btn" href="{{ url_for('history_page', q=q, group=group, source=source, page=pg-1) }}">← Prev</a>{% endif %}
+  <span>Page {{ pg }} of {{ pages }}</span>
+  {% if pg < pages %}<a class="btn" href="{{ url_for('history_page', q=q, group=group, source=source, page=pg+1) }}">Next →</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% else %}
+<div class="card empty-state"><h2>Nothing here</h2><p>{% if q or group or source %}No uploads match these filters.{% else %}No uploads yet.{% endif %}</p><a class="btn primary" href="{{ url_for('detect_page') }}">Upload images</a></div>
+{% endif %}
+{% endblock %}

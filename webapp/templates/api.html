@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}API{% endblock %}
+{% block content %}
+<div class="section-head"><div><h1>JSON API</h1><p class="lede">Everything the UI does is available over HTTP for scripts and other tools. The base URL is <code>{{ request.host_url.rstrip('/') }}</code>.</p></div></div>
+
+<div class="card api">
+  <h2><span class="verb get">GET</span> /api/health</h2>
+  <p>Liveness, device and model info.</p>
+  <pre><code>curl {{ request.host_url }}api/health</code></pre>
+  <button class="btn small" data-try="/api/health">Try it</button><pre class="tryout" hidden></pre>
+</div>
+
+<div class="card api">
+  <h2><span class="verb post">POST</span> /api/predict</h2>
+  <p>Run detection on one or more images or videos (multipart field <code>files</code>).</p>
+  <table class="data"><thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead><tbody>
+    <tr><td><code>conf</code></td><td>0.25</td><td>confidence threshold (0.01–0.99)</td></tr>
+    <tr><td><code>iou</code></td><td>0.45</td><td>NMS IoU (0.1–0.95)</td></tr>
+    <tr><td><code>groups</code></td><td>all</td><td>repeatable; any of {{ GROUPS|join(', ') }}</td></tr>
+    <tr><td><code>frames</code></td><td>8</td><td>frames sampled per video</td></tr>
+    <tr><td><code>save</code></td><td>1</td><td><code>0</code> = don't store in history (returns timings instead)</td></tr>
+  </tbody></table>
+  <pre><code>curl -F "files=@frame.jpg" -F conf=0.3 -F groups=plastic -F groups=metal {{ request.host_url }}api/predict</code></pre>
+  <pre><code>import requests
+r = requests.post("{{ request.host_url }}api/predict",
+                  files={"files": open("frame.jpg", "rb")}, data={"conf": 0.3, "save": 0})
+for res in r.json()["results"]:
+    print(res["filename"], res["counts"])</code></pre>
+</div>
+
+<div class="card api">
+  <h2><span class="verb get">GET</span> /api/uploads</h2>
+  <p>Paged history. Query: <code>q</code> (file name), <code>group</code>, <code>source</code>, <code>page</code>, <code>per</code> (≤ 200).</p>
+  <pre><code>curl "{{ request.host_url }}api/uploads?group=metal&amp;per=10"</code></pre>
+  <button class="btn small" data-try="/api/uploads?per=3">Try it</button><pre class="tryout" hidden></pre>
+</div>
+
+<div class="card api">
+  <h2><span class="verb get">GET</span> /api/uploads/&lt;id&gt;</h2>
+  <p>One upload with every detection box (pixel coordinates in the original frame).</p>
+</div>
+
+<div class="card api">
+  <h2><span class="verb get">GET</span> /api/stats</h2>
+  <p>Aggregates used by the dashboard: totals, per-day counts, confidence and size histograms.</p>
+  <button class="btn small" data-try="/api/stats">Try it</button><pre class="tryout" hidden></pre>
+</div>
+
+<div class="card api">
+  <h2>Downloads</h2>
+  <ul class="plain">
+    <li><code>/upload/&lt;id&gt;/detections.csv</code> and <code>.json</code>: one upload's boxes</li>
+    <li><code>/history.csv</code>: per-upload counts (accepts the same filters as the History page)</li>
+    <li><code>/media/annotated/&lt;file&gt;</code>, <code>/media/originals/&lt;file&gt;</code>: stored images</li>
+  </ul>
+</div>
+{% endblock %}
+{% block scripts %}<script>SC.initApiTry();</script>{% endblock %}

@@ -1,0 +1,6 @@
+,true_plastic,true_metal,true_foam,true_other,true_background
+pred_plastic,1564.0,3.0,0.0,12.0,201.0
+pred_metal,4.0,307.0,0.0,1.0,42.0
+pred_foam,0.0,0.0,225.0,0.0,30.0
+pred_other,10.0,2.0,0.0,3585.0,477.0
+pred_background,114.0,13.0,16.0,307.0,0.0

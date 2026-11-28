@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% from "_macros.html" import thumbcard with context %}
+{% block title %}Detect{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <h1>Detect underwater debris</h1>
+    <p class="lede">Upload ROV frames or a short dive video. The Stage-2 YOLOv8m model finds and boxes four coarse groups, counts them, and keeps every result in your history.</p>
+  </div>
+  <div class="legend-inline" aria-label="Groups">
+    {% for g in GROUPS %}<span class="chip" title="{{ GROUP_NOTE[g] }}"><span class="sw" style="background:var(--g-{{ g }})"></span>{{ g }}</span>{% endfor %}
+  </div>
+</section>
+
+{% if error %}<div class="alert error" role="alert">{{ error }}</div>{% endif %}
+
+<form id="detectForm" class="detect-grid" method="post" action="{{ url_for('detect_post') }}" enctype="multipart/form-data">
+  <div class="card upload-card">
+    <label id="dropzone" class="dropzone" for="fileInput" tabindex="0">
+      <input id="fileInput" type="file" name="files" multiple accept="image/*,video/*" hidden>
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><path d="M24 31V13m0 0-7 7m7-7 7 7" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 30v6a3 3 0 0 0 3 3h24a3 3 0 0 0 3-3v-6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+      <span class="dz-title">Drop images or videos here</span>
+      <span class="dz-sub">or <u>browse files</u> · paste with Ctrl+V · JPG, PNG, WebP, MP4, MOV, AVI · up to 500 MB</span>
+    </label>
+
+    <div id="fileList" class="filelist" hidden>
+      <div class="fl-head"><span id="fileCount">0 files</span><button type="button" class="link" id="clearFiles">Clear all</button></div>
+      <ul id="fileItems"></ul>
+    </div>
+  </div>
+
+  <aside class="card settings">
+    <h2>Settings</h2>
+    <div class="field">
+      <label for="conf">Confidence threshold <output id="confOut">{{ DEFAULT_CONF }}</output></label>
+      <input id="conf" name="conf" type="range" min="0.05" max="0.95" step="0.05" value="{{ DEFAULT_CONF }}">
+      <p class="hint">Lower finds more objects but adds false alarms. F1 peaks near 0.45 on validation; 0.25 favours recall for screening.</p>
+    </div>
+    <div class="field">
+      <label for="iou">NMS IoU <output id="iouOut">{{ DEFAULT_IOU }}</output></label>
+      <input id="iou" name="iou" type="range" min="0.2" max="0.9" step="0.05" value="{{ DEFAULT_IOU }}">
+      <p class="hint">Overlap above which duplicate boxes are merged.</p>
+    </div>
+    <fieldset class="field">
+      <legend>Groups to detect</legend>
+      <div class="checks">
+      {% for g in GROUPS %}
+        <label class="check" title="{{ GROUP_NOTE[g] }}"><input type="checkbox" name="groups" value="{{ g }}" checked><span class="sw" style="background:var(--g-{{ g }})"></span>{{ g }}</label>
+      {% endfor %}
+      </div>
+    </fieldset>
+    <div class="field">
+      <label for="frames">Frames sampled per video <output id="framesOut">8</output></label>
+      <input id="frames" name="frames" type="range" min="2" max="32" step="1" value="8">
+    </div>
+    <div class="presets" role="group" aria-label="Presets">
+      <span>Presets</span>
+      <button type="button" class="pill" data-conf="0.25" data-iou="0.45">Screening</button>
+      <button type="button" class="pill" data-conf="0.45" data-iou="0.45">Balanced (F1 peak)</button>
+      <button type="button" class="pill" data-conf="0.7" data-iou="0.5">High precision</button>
+    </div>
+    <button id="runBtn" class="btn primary block" type="submit" disabled>
+      <span class="btn-label">Run detection</span><span class="spinner" aria-hidden="true"></span>
+    </button>
+    <p class="hint center" id="runHint">Add at least one file to start.</p>
+  </aside>
+</form>
+
+<section class="how">
+  <div class="how-step"><b>1</b><div><h3>Upload</h3><p>Images are processed at full resolution; videos are sampled evenly.</p></div></div>
+  <div class="how-step"><b>2</b><div><h3>Detect</h3><p>Letterboxed to 640 px, YOLOv8m with NMS, about 25 ms per frame on {{ DEVICE_NAME }}.</p></div></div>
+  <div class="how-step"><b>3</b><div><h3>Review</h3><p>Inspect boxes interactively, re-filter by confidence, and export CSV or JSON.</p></div></div>
+</section>
+
+{% if recent %}
+<section>
+  <div class="section-head"><h2>Recent uploads</h2><a href="{{ url_for('history_page') }}">View all →</a></div>
+  <div class="thumbgrid">{% for r in recent %}{{ thumbcard(r) }}{% endfor %}</div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>SC.initDetectForm();</script>{% endblock %}

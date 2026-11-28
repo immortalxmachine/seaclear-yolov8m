@@ -1,0 +1,33 @@
+# environments
+venv/
+.venv/
+__pycache__/
+*.pyc
+.claude/
+
+# dataset (download with scripts/00_download_kaggle.py; never committed)
+data/
+
+# model weights -> hosted on Hugging Face (scripts/download_weights.py)
+*.pt
+*.onnx
+*.engine
+runs/**/weights/
+runs/**/*.jpg
+runs/**/*.png
+runs/val_*/
+runs/*.lock
+
+# raw training logs (progress-bar noise; summaries live in reports/)
+reports/*.log
+reports/phash_cache.csv
+
+# web app runtime data
+webapp/detections.db
+webapp/storage/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

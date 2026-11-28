@@ -1,0 +1,10 @@
+{
+  "train_seconds": 16107.473494291306,
+  "optimizer": "AdamW",
+  "lr0": 0.00125,
+  "momentum": 0.9,
+  "auto": true,
+  "forced_paper_optimizer": false,
+  "epochs_run": 30,
+  "best_epoch": 30
+}

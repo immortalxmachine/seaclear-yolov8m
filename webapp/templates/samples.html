@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stat with context %}
+{% block title %}Validation samples{% endblock %}
+{% block content %}
+<div class="section-head">
+  <div>
+    <h1>Validation samples</h1>
+    <p class="lede">Run the model on a frame from the 1,722-image validation set and compare it with the human annotations. Matches use the same group and IoU ≥ 0.5.</p>
+  </div>
+</div>
+
+<form class="filters card" method="get">
+  <input type="hidden" name="run" value="1">
+  <label class="inline">Site
+    <select name="site">
+      <option value="">Any site</option>
+      {% for s in sites %}<option value="{{ s }}" {{ 'selected' if site==s }}>{{ s }}</option>{% endfor %}
+    </select>
+  </label>
+  <label class="inline">Conf <output id="sconfOut">{{ '%.2f' % conf }}</output>
+    <input type="range" id="sconf" name="conf" min="0.05" max="0.95" step="0.05" value="{{ conf }}">
+  </label>
+  <button class="btn primary" type="submit">{{ 'Another random frame' if r else 'Pick a random frame' }}</button>
+  {% if r %}<a class="btn" href="{{ url_for('samples_page', run=1, site=site, conf=conf, name=r.name) }}">Re-run this frame</a>{% endif %}
+</form>
+
+{% if r %}
+{% set tp = r.per.values()|sum(attribute='tp') %}{% set fp = r.per.values()|sum(attribute='fp') %}{% set fn = r.per.values()|sum(attribute='fn') %}
+<div class="stats">
+  {{ stat('Ground-truth objects', r.gt|length, r.site) }}
+  {{ stat('Correct (TP)', tp, 'recall %.0f%%' % (100 * tp / (tp + fn)) if (tp + fn) else '') }}
+  {{ stat('False alarms (FP)', fp, 'precision %.0f%%' % (100 * tp / (tp + fp)) if (tp + fp) else '') }}
+  {{ stat('Missed (FN)', fn, '%.0f ms inference' % r.timing.infer) }}
+</div>
+
+<div class="compare">
+  <figure class="card">
+    <figcaption><b>Ground truth</b> · {{ r.gt|length }} annotated boxes</figcaption>
+    <img src="{{ url_for('media', kind='samples', name=r.id ~ '_gt.jpg') }}" alt="Ground-truth boxes">
+  </figure>
+  <figure class="card">
+    <figcaption><b>Model prediction</b> · {{ r.dets|length }} boxes at conf ≥ {{ '%.2f' % conf }}</figcaption>
+    <img src="{{ url_for('media', kind='samples', name=r.id ~ '_pred.jpg') }}" alt="Predicted boxes">
+  </figure>
+</div>
+
+<div class="card">
+  <h2>Per-group match</h2>
+  <div class="tablewrap">
+  <table class="data">
+    <thead><tr><th>Group</th><th class="num">Ground truth</th><th class="num">TP</th><th class="num">FP</th><th class="num">FN</th><th>Outcome</th></tr></thead>
+    <tbody>
+    {% for g in GROUPS %}{% set p = r.per[g] %}
+      <tr><td><span class="sw" style="background:var(--g-{{ g }})"></span>{{ g }}</td><td class="num">{{ p.gt }}</td><td class="num">{{ p.tp }}</td><td class="num">{{ p.fp }}</td><td class="num">{{ p.fn }}</td>
+      <td>{% if p.gt + p.fp == 0 %}<span class="muted">not present</span>{% else %}
+        <span class="stack" title="TP {{ p.tp }} · FP {{ p.fp }} · FN {{ p.fn }}">
+          <span class="s-tp" style="flex:{{ p.tp }}"></span><span class="s-fp" style="flex:{{ p.fp }}"></span><span class="s-fn" style="flex:{{ p.fn }}"></span>
+        </span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="legend-row"><span class="chip"><span class="sw s-tp"></span>correct</span><span class="chip"><span class="sw s-fp hatch"></span>false alarm</span><span class="chip"><span class="sw s-fn"></span>missed</span></p>
+  <p class="hint">Frame-level split caveat: about half of validation frames have a near-identical training frame, so these are within-sequence results, not performance at an unseen site.</p>
+</div>
+
+<div class="card">
+  <h2>Predictions</h2>
+  <div class="tablewrap"><table class="data">
+    <thead><tr><th>#</th><th>Group</th><th class="num">Confidence</th><th class="num">Best IoU with GT</th><th>Result</th></tr></thead>
+    <tbody>{% for d in r.dets %}<tr><td>{{ loop.index }}</td><td><span class="sw" style="background:var(--g-{{ d.group }})"></span>{{ d.group }}</td><td class="num">{{ '%.3f' % d.conf }}</td><td class="num">{{ d.iou }}</td><td>{% if d.tp %}<span class="badge ok">✓ match</span>{% else %}<span class="badge bad">✕ false alarm</span>{% endif %}</td></tr>{% else %}<tr><td colspan="5" class="muted">No predictions.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% else %}
+<div class="card empty-state">
+  <h2>Pick a frame to start</h2>
+  <p>Choose a site (or any) and press <b>Pick a random frame</b>. You'll see the human annotations (labelled "GT") next to the model's predictions (with confidence), both in their group colours.</p>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script>SC.bindRange('sconf','sconfOut',2);</script>{% endblock %}

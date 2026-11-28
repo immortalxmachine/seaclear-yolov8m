@@ -1,0 +1,5 @@
+group,source_cats,instances,share_%,mismatched,mismatched_%,paper_cats,paper_instances
+plastic,15,8458,26.8,4501,53.2,15,8458
+metal,4,1604,5.1,0,0.0,4,1604
+foam,1,1110,3.5,1110,100.0,1,1110
+other,20,20383,64.6,5115,25.1,20,20383

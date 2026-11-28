@@ -1,0 +1,8 @@
+optimizer='auto' was requested: Ultralytics ignores configured lr0/momentum and
+chooses them itself. Values actually applied (parsed from the training log):
+{
+  "optimizer": "MuSGD",
+  "lr0": 0.01,
+  "momentum": 0.9,
+  "auto": true
+}
