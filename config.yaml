@@ -7,7 +7,7 @@ kaggle:
   fallback_doi: 10.4121/4f1dff25-e157-4399-a5d4-478055461689
 
 huggingface:
-  repo_id: immortalxmachine/seaclear-yolov8m   # trained checkpoints (stage1_best.pt, stage2_best.pt)
+  repo_id: immortalxmach/seaclear-yolov8m   # trained checkpoints (stage1_best.pt, stage2_best.pt)
 
 paths:
   raw: data/raw

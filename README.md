@@ -1,7 +1,7 @@
 # Leakage-Controlled Two-Stage YOLOv8m for Multi-Site Underwater Debris Detection
 
 [![Paper](https://img.shields.io/badge/Paper-ICECAA%202026%20(accepted)-b31b1b)](https://drive.google.com/file/d/1au8-MliSrQa7LJpggS-K3vKixpDEJ2Yd/view?usp=sharing)
-[![Weights](https://img.shields.io/badge/%F0%9F%A4%97%20Weights-Hugging%20Face-ffcc4d)](https://huggingface.co/immortalxmachine/seaclear-yolov8m)
+[![Weights](https://img.shields.io/badge/%F0%9F%A4%97%20Weights-Hugging%20Face-ffcc4d)](https://huggingface.co/immortalxmach/seaclear-yolov8m)
 ![Python](https://img.shields.io/badge/Python-3.11-3776ab)
 ![Ultralytics](https://img.shields.io/badge/Ultralytics-8.4.18-0b23a9)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green)](LICENSE)
@@ -13,7 +13,7 @@ The paper was accepted at the *4th International Conference on Edge Computing an
 Gnanamani College of Technology, Namakkal, India, 4–5 December 2026 (paper ID ICECAA-60).
 
 - 📄 **Paper:** [PDF (Google Drive)](https://drive.google.com/file/d/1au8-MliSrQa7LJpggS-K3vKixpDEJ2Yd/view?usp=sharing)
-- 🤗 **Trained weights:** [huggingface.co/immortalxmachine/seaclear-yolov8m](https://huggingface.co/immortalxmachine/seaclear-yolov8m)
+- 🤗 **Trained weights:** [huggingface.co/immortalxmach/seaclear-yolov8m](https://huggingface.co/immortalxmach/seaclear-yolov8m)
 - 📊 **Every reproduced table and figure:** [`reports/SUMMARY.md`](reports/SUMMARY.md)
 
 ![Pipeline overview](reports/figures/fig1_pipeline_overview.png)
